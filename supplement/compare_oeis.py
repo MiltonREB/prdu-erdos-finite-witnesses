@@ -16,36 +16,40 @@ CANDIDATES = (77,85,90,95,98,103,108)
 def ceil_ratio(n, num, den):
     return (n*num + den-1)//den
 
+def require(condition, detail):
+    if not condition:
+        raise ValueError(detail)
+
 def main():
     rows = {r["n"]: r for r in map(json.loads, (ROOT/"data/witnesses.jsonl").read_text().splitlines())}
-    assert set(rows) == set(range(1,109))
+    require(set(rows) == set(range(1,109)), "Verification failed at check 25")
     prior_upper = [10**9]*109
     for n,e in PRIOR:
         prior_upper[n] = min(prior_upper[n],e)
     for n in range(1,109):
         if n>1: prior_upper[n] = min(prior_upper[n],prior_upper[n-1]+1)
-        for k in range(2,109//n+1):
+        for k in range(2,108//n+1):
             prior_upper[k*n] = min(prior_upper[k*n],k*prior_upper[n])
     sparse = []
     for n in CANDIDATES:
         r = rows[n]
         s = r["sequence"]
-        assert len(s)==2*n and s.count("+")==s.count("-")==n
-        assert hashlib.sha256((s+"\n").encode()).hexdigest()==r["sha256_lf"]
+        require(len(s)==2*n and s.count("+")==s.count("-")==n, "Verification failed at check 37")
+        require(hashlib.sha256((s+"\n").encode()).hexdigest()==r["sha256_lf"], "Verification failed at check 38")
         A = [i for i,c in enumerate(s) if c=="+"]
         B = [i for i,c in enumerate(s) if c=="-"]
         h = Counter(a-b for a in A for b in B)
         e = max(h.values())
-        assert sum(h.values())==n*n and h[0]==0 and e==r["upper"]
+        require(sum(h.values())==n*n and h[0]==0 and e==r["upper"], "Verification failed at check 43")
         white = ceil_ratio(n,379005,1000000)
         samar = ceil_ratio(n,38063623,100000000)
-        assert e==samar and prior_upper[n]>e
+        require(e==samar and prior_upper[n]>e, "Verification failed at check 46")
         sparse.append((n,e,white,samar,prior_upper[n],r["sha256_lf"]))
     target = ROOT/"supplement/oeis_sparse_20270101.csv"
     with target.open(newline="") as f:
         expected=list(csv.reader(f))
     header=["n","exact_value","White_ceiling","Samar_ceiling","OEIS_rule_upper","witness_sha256_lf"]
-    assert expected==[header]+[[str(x) for x in row] for row in sparse]
+    require(expected==[header]+[[str(x) for x in row] for row in sparse], "Verification failed at check 52")
     for row in sparse:
         print(*row)
     print("SEVEN SPARSE WITNESS CHECKS: PASS")
